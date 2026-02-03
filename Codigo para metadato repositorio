@@ -1,0 +1,71 @@
+import os
+import rasterio
+import pandas as pd
+
+# ==============================
+# RUTAS
+# ==============================
+ruta_base = r"G:\UAC\UICN\REPOSITORIO DE DATOS UICN"
+ruta_salida = r"C:\Users\DAYANA\AppData\Local\Temp"
+archivo_salida = "METADATOS_RASTER_UICN.csv"
+
+salida_csv = os.path.join(ruta_salida, archivo_salida)
+
+# Crear carpeta destino si no existe
+os.makedirs(ruta_salida, exist_ok=True)
+
+# ==============================
+# CONFIGURACION
+# ==============================
+extensiones_raster = (".tif", ".tiff", ".TIF", ".TIFF")
+
+metadatos = []
+contador = 0
+
+print("Iniciando proceso de lectura de raster...\n")
+
+# ==============================
+# RECORRER CARPETAS
+# ==============================
+for root, dirs, files in os.walk(ruta_base):
+    for file in files:
+        if file.endswith(extensiones_raster):
+            contador += 1
+            ruta_raster = os.path.join(root, file)
+
+            print(f"Procesando #{contador}: {file}")
+
+            try:
+                with rasterio.open(ruta_raster) as src:
+                    metadatos.append({
+                        "Nombre_capa": file,
+                        "Ruta": ruta_raster,
+                        "Formato": "GeoTIFF",
+                        "Extension": os.path.splitext(file)[1],
+                        "Anchura_pixeles": src.width,
+                        "Altura_pixeles": src.height,
+                        "Tipo_datos": src.dtypes[0],
+                        "Driver_GDAL": src.driver,
+                        "Descripcion_driver_GDAL": "GDAL GeoTIFF raster driver",
+                        "Metadatos_GDAL": str(src.tags()),
+                        "CRS": str(src.crs),
+                        "NoData": src.nodata,
+                        "Descripcion_conjunto_datos": "",
+                        "Descripcion_corta_capa": ""
+                    })
+
+            except Exception as e:
+                print(f"   ERROR leyendo {file}: {e}")
+
+# ==============================
+# CREAR Y GUARDAR CSV
+# ==============================
+df_metadatos = pd.DataFrame(metadatos)
+
+print("\nTotal de capas raster encontradas:", len(df_metadatos))
+
+df_metadatos.to_csv(salida_csv, index=False, encoding="utf-8-sig")
+
+print("\nProceso finalizado correctamente")
+print("Archivo guardado en:")
+print(salida_csv)
